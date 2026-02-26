@@ -58,11 +58,16 @@ router.post("/register", async (req, res) => {
 // LOGIN
 router.post("/login", async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { username, email, password } = req.body;
 
     const user = await User.findOne({ username });
 
     if (!user) return res.status(400).json({ error: "Usuario no existe" });
+
+    // Verificar que el email coincida con el del usuario en la base de datos
+    if (user.email !== email) {
+      return res.status(400).json({ error: "Correo electrónico incorrecto" });
+    }
 
     if (user.bloqueadoHasta && user.bloqueadoHasta > new Date()) {
       return res.status(403).json({ error: "Usuario bloqueado temporalmente" });
