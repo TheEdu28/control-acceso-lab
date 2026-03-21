@@ -3,8 +3,11 @@ require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const rateLimit = require("express-rate-limit");
+
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(cors());  
 app.use(express.json());
 
@@ -16,20 +19,27 @@ mongoose.connect(process.env.MONGO_URI)
 // Modelo
 const User = require("./models/User");
 
-// Ruta prueba
-app.get("/test-db", async (req, res) => {
-  const user = new User({
-    username: "test",
-    password: "1234"
-  });
-
-  await user.save();
-
-  res.send("Usuario guardado");
-});
 
 const authRoutes = require("./routes/auth");
-app.use("/auth", authRoutes);
+const limiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minuto
+  max: 10, // 10 requests
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Demasiadas solicitudes, intenta más tarde"
+});
+
+app.use("/auth/login", limiter);
+app.use("/auth/verify-2fa", limiter);
+
+const authLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Demasiadas solicitudes de autenticacion, intenta mas tarde"
+});
+app.use("/auth", authLimiter, authRoutes);
 
 const authMiddleware = require("./middleware/authMiddleware");
 

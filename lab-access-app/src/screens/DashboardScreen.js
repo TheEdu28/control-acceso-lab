@@ -8,6 +8,7 @@ import { jwtDecode } from "jwt-decode";
 
 export default function DashboardScreen({ route, navigation }) {
   const { jwt } = route.params;
+  const authHeaders = { Authorization: `Bearer ${jwt}` };
   const [loading, setLoading] = useState(false);
   const [notification, setNotification] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -25,7 +26,7 @@ export default function DashboardScreen({ route, navigation }) {
       console.log("Intentando notificar al backend del logout...");
       // Opcional: avisar backend
       await api.post("/auth/logout", {}, {
-        headers: { Authorization: jwt }
+        headers: authHeaders
       });
       console.log("Backend notificado");
     } catch (error) {
@@ -61,7 +62,7 @@ export default function DashboardScreen({ route, navigation }) {
     const fetchUserData = async () => {
       try {
         const response = await api.get("/auth/me", {
-          headers: { Authorization: jwt }
+          headers: authHeaders
         });
         setUser(response.data);
         console.log("Datos del usuario:", response.data);
@@ -109,7 +110,7 @@ export default function DashboardScreen({ route, navigation }) {
       console.log("=== REGISTRANDO ENTRADA ===");
       console.log("JWT:", jwt);
       const response = await api.post("/access/entrada", {}, {
-        headers: { Authorization: jwt }
+        headers: authHeaders
       });
       console.log("Entrada exitosa:", response.data);
       showNotification("✓ Entrada registrada correctamente", "success");
@@ -135,7 +136,7 @@ export default function DashboardScreen({ route, navigation }) {
       console.log("=== REGISTRANDO SALIDA ===");
       console.log("JWT:", jwt);
       const response = await api.post("/access/salida", {}, {
-        headers: { Authorization: jwt }
+        headers: authHeaders
       });
       console.log("Salida exitosa:", response.data);
       showNotification("✗ Salida registrada correctamente", "error");

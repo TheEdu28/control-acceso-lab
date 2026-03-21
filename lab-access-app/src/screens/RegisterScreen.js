@@ -27,9 +27,9 @@ export default function RegisterScreen({ navigation }) {
       return false;
     }
 
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
       setIsError(true);
-      setErrorMessage("El usuario solo puede contener letras, números y guión bajo");
+      setErrorMessage("El usuario debe tener 3-30 caracteres y solo usar letras, números, ., _ o -");
       return false;
     }
 
@@ -41,9 +41,10 @@ export default function RegisterScreen({ navigation }) {
       return false;
     }
 
-    if (password.length < 6) {
+    const strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/;
+    if (!strongPassword.test(password)) {
       setIsError(true);
-      setErrorMessage("La contraseña debe tener al menos 6 caracteres");
+      setErrorMessage("La contraseña debe tener 8-72 caracteres, incluir mayúscula, minúscula y número");
       return false;
     }
 
@@ -118,7 +119,7 @@ export default function RegisterScreen({ navigation }) {
         <View style={[styles.passwordContainer, isError && styles.passwordContainerError]}>
           <TextInput 
             style={styles.passwordInput}
-            placeholder="Contraseña (mín. 6 caracteres)" 
+            placeholder="Contraseña (8+, mayúscula, minúscula y número)" 
             value={password}
             secureTextEntry={!showPassword}
             onChangeText={(text) => {

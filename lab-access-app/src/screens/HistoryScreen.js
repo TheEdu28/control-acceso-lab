@@ -4,6 +4,7 @@ import api from "../api/api";
 
 export default function HistoryScreen({ route }) {
   const { jwt } = route.params;
+  const authHeaders = { Authorization: `Bearer ${jwt}` };
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -14,7 +15,7 @@ export default function HistoryScreen({ route }) {
   const loadHistory = async () => {
     try {
       const res = await api.get("/access/historial", {
-        headers: { Authorization: jwt }
+        headers: authHeaders
       });
       
       // Filtrar solo registros de ENTRADA y SALIDA del laboratorio

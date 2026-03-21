@@ -5,6 +5,14 @@ const authMiddleware = require("../middleware/authMiddleware");
 const Log = require("../models/Log");
 const User = require("../models/User");
 
+function getClientIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.length > 0) {
+    return forwarded.split(",")[0].trim();
+  }
+  return req.ip || req.socket?.remoteAddress || "unknown";
+}
+
 // Registrar entrada
 router.post("/entrada", authMiddleware, async (req, res) => {
 
@@ -19,7 +27,9 @@ router.post("/entrada", authMiddleware, async (req, res) => {
 
   await Log.create({
     username: user.username,
-    action: "ENTRADA"
+    action: "ENTRADA",
+    ip: getClientIp(req),
+    result: "SUCCESS"
   });
 
   res.json({ message: "Entrada registrada" });
@@ -40,7 +50,9 @@ router.post("/salida", authMiddleware, async (req, res) => {
 
   await Log.create({
     username: user.username,
-    action: "SALIDA"
+    action: "SALIDA",
+    ip: getClientIp(req),
+    result: "SUCCESS"
   });
 
   res.json({ message: "Salida registrada" });

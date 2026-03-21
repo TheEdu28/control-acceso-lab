@@ -5,6 +5,7 @@ import api from "../api/api";
 
 export default function AdminScreen({ route }) {
   const { jwt } = route.params;
+  const authHeaders = { Authorization: `Bearer ${jwt}` };
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -17,7 +18,7 @@ export default function AdminScreen({ route }) {
     try {
       setLoading(true);
       const res = await api.get("/admin/logs", {
-        headers: { Authorization: jwt }
+        headers: authHeaders
       });
       setLogs(res.data);
     } catch (error) {
