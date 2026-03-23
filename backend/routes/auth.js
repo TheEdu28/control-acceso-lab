@@ -11,6 +11,7 @@ const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
 const Log = require("../models/Log");
 const BlacklistedToken = require("../models/BlacklistedToken");
+const FailedLoginIp = require("../models/FailedLoginIp");
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const usernameRegex = /^[a-zA-Z0-9_.-]{3,30}$/;
@@ -102,6 +103,7 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     const { username, email, password } = req.body;
+    const clientIp = getClientIp(req);
 
     if (!usernameRegex.test(username || "")) {
       return res.status(400).json({ error: "Usuario invalido" });
@@ -118,34 +120,71 @@ router.post("/login", async (req, res) => {
     const user = await User.findOne({ username });
 
     if (!user) {
+      let ipAttempt = await FailedLoginIp.findOne({ ip: clientIp });
+
+      if (!ipAttempt) {
+        ipAttempt = new FailedLoginIp({ ip: clientIp });
+      }
+
+      if (ipAttempt.bloqueadoHasta && ipAttempt.bloqueadoHasta > new Date()) {
+        await Log.create({
+          username,
+          action: "LOGIN",
+          ip: clientIp,
+          result: "IP_TEMPORARILY_BLOCKED"
+        });
+        return res.status(403).json({ error: "IP bloqueada temporalmente" });
+      }
+
+      ipAttempt.intentosFallidos += 1;
+      if (ipAttempt.intentosFallidos >= 3) {
+        ipAttempt.bloqueadoHasta = new Date(Date.now() + 60 * 1000); // 60 segundos
+        ipAttempt.intentosFallidos = 0;
+      }
+      await ipAttempt.save();
+
       await Log.create({
         username,
         action: "LOGIN",
-        ip: getClientIp(req),
+        ip: clientIp,
         result: "USER_NOT_FOUND"
       });
-      return res.status(400).json({ error: "Usuario no existe" });
-    }
 
-    // Verificar que el email coincida con el del usuario en la base de datos
-    if (user.email !== email) {
-      await Log.create({
-        username,
-        action: "LOGIN",
-        ip: getClientIp(req),
-        result: "INVALID_EMAIL"
-      });
-      return res.status(400).json({ error: "Correo electrónico incorrecto" });
+      if (ipAttempt.bloqueadoHasta && ipAttempt.bloqueadoHasta > new Date()) {
+        return res.status(403).json({ error: "IP bloqueada temporalmente" });
+      }
+
+      return res.status(400).json({ error: "Usuario no existe" });
     }
 
     if (user.bloqueadoHasta && user.bloqueadoHasta > new Date()) {
       await Log.create({
         username,
         action: "LOGIN",
-        ip: getClientIp(req),
+        ip: clientIp,
         result: "TEMPORARILY_BLOCKED"
       });
       return res.status(403).json({ error: "Usuario bloqueado temporalmente" });
+    }
+
+    // Verificar que el email coincida con el del usuario en la base de datos
+    if (user.email !== email) {
+      user.intentosFallidos += 1;
+
+      if (user.intentosFallidos >= 3) {
+        user.bloqueadoHasta = new Date(Date.now() + 60 * 1000); // 60 segundos
+        user.intentosFallidos = 0;
+      }
+
+      await user.save();
+
+      await Log.create({
+        username,
+        action: "LOGIN",
+        ip: clientIp,
+        result: "INVALID_EMAIL"
+      });
+      return res.status(400).json({ error: "Correo electrónico incorrecto" });
     }
 
     const valid = await bcrypt.compare(password, user.password);
@@ -163,7 +202,7 @@ router.post("/login", async (req, res) => {
       await Log.create({
         username,
         action: "LOGIN",
-        ip: getClientIp(req),
+        ip: clientIp,
         result: "INVALID_PASSWORD"
       });
 
@@ -177,7 +216,7 @@ router.post("/login", async (req, res) => {
     await Log.create({
       username,
       action: "LOGIN",
-      ip: getClientIp(req),
+      ip: clientIp,
       result: "PASSWORD_OK"
     });
 
