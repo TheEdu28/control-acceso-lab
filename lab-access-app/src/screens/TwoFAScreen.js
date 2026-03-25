@@ -1,5 +1,14 @@
-import React, { useState, useRef } from "react";
-import { View, TextInput, Text, StyleSheet, TouchableOpacity } from "react-native";
+import React, { useState, useRef, useEffect } from "react";
+import {
+  View,
+  TextInput,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  ScrollView,
+  Platform,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import api from "../api/api";
 
@@ -9,18 +18,46 @@ export default function TwoFAScreen({ route, navigation }) {
   const [isError, setIsError] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const inputRefs = useRef([]);
+  const deleteCursorRef = useRef(null);
+
+  // Auto-cerrar notificación de error después de 3 segundos
+  useEffect(() => {
+    if (isError) {
+      const timer = setTimeout(() => {
+        setIsError(false);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [isError]);
 
   const handleChange = (text, index) => {
     // Solo permitir números
     const numericText = text.replace(/[^0-9]/g, '');
-    
-    if (numericText.length > 1) return;
+
+    setIsError(false);
+    setIsSuccess(false);
+
+    // Permite pegar el código completo y lo reparte automáticamente.
+    if (numericText.length > 1) {
+      const newCodes = [...codes];
+      const chars = numericText.slice(0, 6 - index).split('');
+
+      chars.forEach((char, offset) => {
+        newCodes[index + offset] = char;
+      });
+
+      setCodes(newCodes);
+      deleteCursorRef.current = null;
+
+      const nextIndex = Math.min(index + chars.length, 5);
+      inputRefs.current[nextIndex]?.focus();
+      return;
+    }
 
     const newCodes = [...codes];
     newCodes[index] = numericText;
     setCodes(newCodes);
-    setIsError(false);
-    setIsSuccess(false);
+    deleteCursorRef.current = null;
 
     // Auto-focus en el siguiente input
     if (numericText && index < 5) {
@@ -29,8 +66,31 @@ export default function TwoFAScreen({ route, navigation }) {
   };
 
   const handleKeyPress = (e, index) => {
-    if (e.nativeEvent.key === 'Backspace' && !codes[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
+    if (e.nativeEvent.key !== 'Backspace') {
+      return;
+    }
+
+    const newCodes = [...codes];
+
+    if (newCodes[index]) {
+      // Borrado inmediato del dígito actual con una sola pulsación.
+      newCodes[index] = '';
+      setCodes(newCodes);
+      deleteCursorRef.current = index - 1;
+      return;
+    }
+
+    // Permite mantener presionado borrar para limpiar varios campos seguidos.
+    const targetIndex =
+      deleteCursorRef.current !== null && deleteCursorRef.current >= 0
+        ? deleteCursorRef.current
+        : index - 1;
+
+    if (targetIndex >= 0) {
+      newCodes[targetIndex] = '';
+      setCodes(newCodes);
+      deleteCursorRef.current = targetIndex - 1;
+      inputRefs.current[targetIndex]?.focus();
     }
   };
 
@@ -81,7 +141,16 @@ export default function TwoFAScreen({ route, navigation }) {
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 30 : 10}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       <View style={styles.card}>
         <Text style={styles.title}>Verificación 2FA</Text>
         <Text style={styles.subtitle}>Ingresa el código de tu aplicación autenticadora</Text>
@@ -113,8 +182,9 @@ export default function TwoFAScreen({ route, navigation }) {
                 onChangeText={(text) => handleChange(text, index)}
                 onKeyPress={(e) => handleKeyPress(e, index)}
                 keyboardType="number-pad"
-                maxLength={1}
-                selectTextOnFocus
+                maxLength={6}
+                selectTextOnFocus={false}
+                textContentType="oneTimeCode"
               />
             ))}
           </View>
@@ -138,9 +208,10 @@ export default function TwoFAScreen({ route, navigation }) {
                   onKeyPress={(e) => handleKeyPress(e, actualIndex)}
                   onSubmitEditing={actualIndex === 5 ? handleSubmit : undefined}
                   keyboardType="number-pad"
-                  maxLength={1}
-                  selectTextOnFocus
+                  maxLength={6}
+                  selectTextOnFocus={false}
                   returnKeyType={actualIndex === 5 ? "done" : "next"}
+                  textContentType="oneTimeCode"
                 />
               );
             })}
@@ -151,7 +222,8 @@ export default function TwoFAScreen({ route, navigation }) {
           <Text style={styles.buttonText}>Verificar</Text>
         </TouchableOpacity>
       </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -159,6 +231,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -166,7 +241,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: 'white',
     borderRadius: 10,
-    padding: 30,
+    padding: 20,
     width: '100%',
     maxWidth: 400,
     shadowColor: '#000',
@@ -224,19 +299,19 @@ const styles = StyleSheet.create({
   },
   codeGroup: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 6,
   },
   codeSeparator: {
-    width: 20,
+    width: 12,
   },
   codeInput: {
-    width: 50,
-    height: 60,
+    width: 42,
+    height: 52,
     backgroundColor: '#f9f9f9',
     borderWidth: 2,
     borderColor: '#ddd',
     borderRadius: 8,
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
     textAlign: 'center',
     color: '#333',

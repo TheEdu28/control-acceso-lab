@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated, Modal } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated, Modal, ScrollView, useWindowDimensions } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from '@expo/vector-icons';
 import api from "../api/api";
@@ -7,6 +7,7 @@ import { jwtDecode } from "jwt-decode";
 
 
 export default function DashboardScreen({ route, navigation }) {
+  const { width } = useWindowDimensions();
   const { jwt } = route.params;
   const authHeaders = { Authorization: `Bearer ${jwt}` };
   const [loading, setLoading] = useState(false);
@@ -17,6 +18,7 @@ export default function DashboardScreen({ route, navigation }) {
   const fadeAnim = useState(new Animated.Value(0))[0];
   const decoded = jwtDecode(jwt);
   const isAdmin = decoded.role === "admin";
+  const isCompactScreen = width < 360;
   
   const confirmLogout = useCallback(async () => {
     console.log("=== INICIO LOGOUT ===");
@@ -222,27 +224,32 @@ export default function DashboardScreen({ route, navigation }) {
         onRequestClose={() => setShowLogoutModal(false)}
       >
         <View style={styles.modalOverlay}>
+          <ScrollView
+            contentContainerStyle={styles.modalScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
           <View style={styles.modalContent}>
             <Ionicons name="log-out-outline" size={48} color="#FF3B30" style={styles.modalIcon} />
             <Text style={styles.modalTitle}>Cerrar Sesión</Text>
             <Text style={styles.modalMessage}>¿Estás seguro de que deseas cerrar sesión?</Text>
             
-            <View style={styles.modalButtons}>
+            <View style={[styles.modalButtons, isCompactScreen && styles.modalButtonsCompact]}>
               <TouchableOpacity 
-                style={[styles.modalButton, styles.cancelButton]}
+                style={[styles.modalButton, styles.cancelButton, isCompactScreen && styles.modalButtonCompact]}
                 onPress={() => setShowLogoutModal(false)}
               >
                 <Text style={styles.cancelButtonText}>Cancelar</Text>
               </TouchableOpacity>
               
               <TouchableOpacity 
-                style={[styles.modalButton, styles.confirmButton]}
+                style={[styles.modalButton, styles.confirmButton, isCompactScreen && styles.modalButtonCompact]}
                 onPress={confirmLogout}
               >
                 <Text style={styles.confirmButtonText}>Cerrar Sesión</Text>
               </TouchableOpacity>
             </View>
           </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -253,6 +260,10 @@ export default function DashboardScreen({ route, navigation }) {
         onRequestClose={() => setErrorModal({ ...errorModal, visible: false })}
       >
         <View style={styles.modalOverlay}>
+          <ScrollView
+            contentContainerStyle={styles.modalScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
           <View style={styles.modalContent}>
             <Ionicons name="alert-circle-outline" size={48} color="#FF9500" style={styles.modalIcon} />
             <Text style={styles.modalTitle}>{errorModal.title}</Text>
@@ -265,6 +276,7 @@ export default function DashboardScreen({ route, navigation }) {
               <Text style={styles.confirmButtonText}>Entendido</Text>
             </TouchableOpacity>
           </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -372,14 +384,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    width: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   modalContent: {
     backgroundColor: 'white',
     borderRadius: 12,
-    padding: 24,
-    width: '100%',
-    maxWidth: 400,
+    padding: 20,
+    width: '92%',
+    maxWidth: 380,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -400,7 +419,7 @@ const styles = StyleSheet.create({
   modalMessage: {
     fontSize: 16,
     color: '#666',
-    marginBottom: 24,
+    marginBottom: 20,
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -409,11 +428,21 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 12,
   },
+  modalButtonsCompact: {
+    flexDirection: 'column',
+  },
   modalButton: {
     flex: 1,
     borderRadius: 8,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    minHeight: 46,
+    justifyContent: 'center',
+  },
+  modalButtonCompact: {
+    width: '100%',
+    flex: 0,
   },
   cancelButton: {
     backgroundColor: '#f5f5f5',
@@ -426,6 +455,7 @@ const styles = StyleSheet.create({
   singleButton: {
     backgroundColor: '#FF9500',
     width: '100%',
+    flex: 0,
   },
   cancelButtonText: {
     color: '#333',
